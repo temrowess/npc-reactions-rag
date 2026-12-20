@@ -1,0 +1,5 @@
+fastapi==0.168.3
+uvicorn==0.58.0
+langchain-core==1.9.5
+rank-bm25==0.2.2
+httpx==0.29.0
