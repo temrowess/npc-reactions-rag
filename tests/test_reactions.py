@@ -92,6 +92,15 @@ class ReactionsTest(unittest.TestCase):
             self.assertEqual(self.post(response).status_code, 502)
         self.assertEqual(self.post(httpx.ReadTimeout("timeout")).status_code, 504)
 
+    def test_failure_details(self):
+        truncated = self.post(stream(piece("Текст", "length"), "[DONE]"))
+        self.assertEqual(truncated.status_code, 502)
+        self.assertIn("лимит токенов", truncated.json()["detail"])
+        error = self.post(httpx.Response(429, text="provider details"))
+        self.assertEqual(error.status_code, 502)
+        self.assertIn("429", error.json()["detail"])
+        self.assertNotIn("provider details", error.text)
+
 
 if __name__ == "__main__":
     unittest.main()

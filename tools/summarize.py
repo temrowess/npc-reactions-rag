@@ -49,10 +49,18 @@ def summarize():
             if mode == "prompt" and any(r["source_ids"] for r in group):
                 raise ValueError("Retrieval in the baseline")
             annotations = [scores[model, case, mode] for case in cases]
+            if any(value not in (0, 1) for pair in annotations for value in pair):
+                raise ValueError("Expected binary annotations")
             times = sorted(Decimal(r["client_ms"]) for r in group)
+            if not all(value.is_finite() and value > 0 for value in times):
+                raise ValueError("Expected positive response times")
+            rates = [Decimal(r["output_tokens"]) * 1000 / Decimal(r["client_ms"])
+                     for r in group if r["output_tokens"]]
+
             def measure(name):
                 values = [Decimal(r[name]) for r in group if r[name]]
                 return median(values) if len(values) == len(group) else None
+
             yield {
                 "model": model, "mode": mode,
                 "facts": sum(f for f, _ in annotations),
@@ -67,6 +75,7 @@ def summarize():
                 "context": measure("context_ms"), "input": measure("input_tokens"),
                 "output": measure("output_tokens"), "decode": measure("decode_tok_s"),
                 "prefill": measure("prefill_tok_s"),
+                "end_to_end_tok_s": median(rates) if len(rates) == len(group) else None,
             }
 
 

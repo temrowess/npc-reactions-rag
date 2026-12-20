@@ -40,7 +40,9 @@ def get_key():
 def main(args):
     if args.login:
         return sign_in()
-    if args.output and args.output.exists():
+    if args.resume and not args.output:
+        raise ValueError("--resume требует --output")
+    if args.output and args.output.exists() and not args.resume:
         raise FileExistsError("Выберите новое имя CSV.")
     if args.game and not args.game.is_file():
         raise FileNotFoundError(args.game)
@@ -68,7 +70,7 @@ def main(args):
                 game_env.pop("ROUTERAI_API_KEY", None)
                 game_env.pop("NPC_MODEL_API_KEY", None)
                 game = args.game.resolve()
-                subprocess.run([str(game)], cwd=game.parent, check=True, env=game_env)
+                subprocess.run([str(game), *args.game_args], cwd=game.parent, check=True, env=game_env)
             elif args.probe:
                 response = client.post(url + "/v1/reactions", json={
                     "scene_id": "archive", "mode": "rag", "history": ["helped"],
@@ -76,7 +78,7 @@ def main(args):
                 response.raise_for_status()
                 print(response.json())
             else:
-                evaluate(url, args.output, args.repeats)
+                evaluate(url, args.output, args.repeats, resume=args.resume)
         finally:
             terminate(service)
 
@@ -88,5 +90,7 @@ if __name__ == "__main__":
     task.add_argument("--output", type=Path)
     task.add_argument("--game", type=Path, help="Игра с оплатой запросов через RouterAI")
     task.add_argument("--probe", action="store_true", help="Один платный запрос")
+    parser.add_argument("--resume", action="store_true", help="Продолжить прерванную серию в том же CSV")
     parser.add_argument("--repeats", type=int, choices=range(1, 4), default=3)
+    parser.add_argument("--game-args", nargs=argparse.REMAINDER, default=[])
     main(parser.parse_args())

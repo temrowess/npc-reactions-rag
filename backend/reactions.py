@@ -14,6 +14,12 @@ from rank_bm25 import BM25Okapi
 DATA = Path(__file__).parent / "data" / "scenes.json"
 ROUTER_URL = "https://routerai.ru/api/v1"
 DEEPSEEK = "deepseek/deepseek-v4.1-flash-1214"
+
+
+class TokenLimitReached(ValueError):
+    """The provider explicitly ended generation at the output limit."""
+
+
 SYSTEM = (
     "Ты озвучиваешь NPC русскоязычной визуальной новеллы. "
     "Ответь от лица персонажа двумя короткими фразами. "
@@ -140,6 +146,8 @@ class LanguageModel:
                             first_ms = (perf_counter() - started) * 1000
                         text.append(piece)
         reaction = "".join(text).strip().strip('«»"').strip()
+        if finish == "length":
+            raise TokenLimitReached("Model output token limit reached")
         if not done or finish != "stop" or not reaction:
             raise ValueError("The model returned an incomplete or empty reaction")
         return {

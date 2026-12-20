@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .reactions import LanguageModel, World
+from .reactions import LanguageModel, TokenLimitReached, World
 
 
 class ReactionInput(BaseModel):
@@ -54,6 +54,10 @@ async def react(body: ReactionInput, request: Request):
         result = await request.app.state.model.generate(messages, body.seed)
     except httpx.TimeoutException as error:
         raise HTTPException(504, "Модель не успела ответить") from error
+    except TokenLimitReached as error:
+        raise HTTPException(502, "Достигнут лимит токенов ответа") from error
+    except httpx.HTTPStatusError as error:
+        raise HTTPException(502, f"Сервер модели вернул HTTP {error.response.status_code}") from error
     except (httpx.HTTPError, ValueError) as error:
         raise HTTPException(502, "Сервер модели недоступен или вернул ошибку") from error
     return {
