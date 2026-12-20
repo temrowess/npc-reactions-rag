@@ -49,7 +49,9 @@ $editor = 'C:\Program Files\Unity\Hub\Editor\6000.3.31f1\Editor\Unity.exe'
 .\Start-Archive.cmd --cloud
 ```
 
-Ключ можно передать через переменную окружения `ROUTERAI_API_KEY` или ввести в скрытом приглашении. В Windows поддерживается зашифрованный текущим пользователем файл приложения `%LOCALAPPDATA%\NorthernArchive\routerai-user.dpapi`, если он уже создан. Не помещайте ключи в файлы проекта. Утилита не передаёт ключ в Unity.
+При первом запуске с `--cloud` в Windows откроется [страница согласия RouterAI](https://routerai.ru/docs/guides/overview/oauth-pkce). Проверьте аккаунт и лимит ключа. Приложение предлагает 5 ₽ в месяц. После подтверждения Windows сохранит ключ в зашифрованном виде в `%LOCALAPPDATA%\NorthernArchive\routerai-user.dpapi`. Вход можно выполнить отдельно командой `.\.venv\Scripts\python.exe tools/run_cloud.py --login`. Она не запускает генерацию.
+
+Вместо входа через браузер можно заранее задать `ROUTERAI_API_KEY`. При запуске эксперимента без сохранённого ключа скрипт попросит ввести его в скрытом приглашении. Не помещайте ключи в файлы проекта. Запускатель не передаёт ключ в Unity.
 
 ## Эксперимент
 

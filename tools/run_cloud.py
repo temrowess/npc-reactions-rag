@@ -11,6 +11,7 @@ import tempfile
 import httpx
 
 from evaluate import evaluate
+from router_login import key_path, sign_in
 from run_local import API_PORT, ROOT, check_ports, terminate, wait_for_server
 
 sys.path.insert(0, str(ROOT))
@@ -22,8 +23,7 @@ def get_key():
     if key:
         return key
     # Optional, Windows-only login created by the owner for this application.
-    if os.name == "nt" and (Path(os.environ["LOCALAPPDATA"]) /
-                            "NorthernArchive" / "routerai-user.dpapi").is_file():
+    if os.name == "nt" and key_path().is_file():
         command = (
             "$ErrorActionPreference='Stop'; "
             "$file=Join-Path $env:LOCALAPPDATA 'NorthernArchive\\routerai-user.dpapi'; "
@@ -38,6 +38,8 @@ def get_key():
 
 
 def main(args):
+    if args.login:
+        return sign_in()
     if args.output and args.output.exists():
         raise FileExistsError("Выберите новое имя CSV.")
     if args.game and not args.game.is_file():
@@ -82,6 +84,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     task = parser.add_mutually_exclusive_group(required=True)
+    task.add_argument("--login", action="store_true", help="Войти в RouterAI через браузер в Windows")
     task.add_argument("--output", type=Path)
     task.add_argument("--game", type=Path, help="Игра с оплатой запросов через RouterAI")
     task.add_argument("--probe", action="store_true", help="Один платный запрос")

@@ -41,6 +41,8 @@ exit /b 0
 
 :cloud
 echo DeepSeek via RouterAI. Each request is billed to your account.
+"%ARCHIVE_PYTHON%" tools\run_cloud.py --login
+if errorlevel 1 goto failed
 "%ARCHIVE_PYTHON%" tools\run_cloud.py --game "%GAME%"
 if errorlevel 1 goto failed
 exit /b 0
