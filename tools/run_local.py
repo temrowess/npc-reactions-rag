@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,15 @@ def wait_for_server(process, url, client, log_path):
     raise RuntimeError(f"Сервис не запустился. Журнал: {log_path}")
 
 
+def check_ports(*ports):
+    for port in ports:
+        with socket.socket() as sock:
+            try:
+                sock.bind(("127.0.0.1", port))
+            except OSError as exc:
+                raise RuntimeError(f"Порт {port} уже занят. Закройте предыдущий запуск.") from exc
+
+
 def terminate(process):
     if process.poll() is None:
         process.terminate()
@@ -43,6 +53,7 @@ def terminate(process):
 
 
 def main(args):
+    check_ports(MODEL_PORT, API_PORT)
     name = f"gemma-4-{args.model}-it-Q4_0.gguf"
     target = args.models / name
     draft = args.models / f"mtp-{name}"
@@ -97,7 +108,7 @@ def main(args):
 
 
 if __name__ == "__main__":
-    default = Path(tempfile.gettempdir()) / "kursach2-model-bench" / "gemma"
+    default = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "NorthernArchive"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path, default=default / "llama-cuda" / "llama-server.exe")
     parser.add_argument("--models", type=Path, default=default)

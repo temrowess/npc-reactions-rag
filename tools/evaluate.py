@@ -20,7 +20,7 @@ def evaluate(url: str, output: Path, repeats: int) -> None:
         health.raise_for_status()
         warmup = client.post("/v1/reactions", json={"scene_id": "archive", "mode": "rag"})
         warmup.raise_for_status()
-        with output.open("w", newline="", encoding="utf-8-sig") as target:
+        with output.open("x", newline="", encoding="utf-8-sig") as target:
             fieldnames = [
                 "model", "case", "scene", "history", "mode", "repeat", "seed", "source_ids", "gold_found",
                 "context_ms", "first_token_ms", "generation_ms", "total_ms", "client_ms", "input_tokens",
@@ -42,6 +42,8 @@ def evaluate(url: str, output: Path, repeats: int) -> None:
                         client_ms = (perf_counter() - started) * 1000
                         response.raise_for_status()
                         result = response.json()
+                        if result["model"] != health.json()["model"] or result["finish_reason"] != "stop":
+                            raise ValueError("Unexpected model or incomplete answer")
                         ids = result.pop("source_ids")
                         row = {
                             **result,

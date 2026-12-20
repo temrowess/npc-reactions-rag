@@ -11,7 +11,8 @@ from .reactions import LanguageModel, World
 
 class ReactionInput(BaseModel):
     scene_id: str = Field(min_length=1, max_length=48)
-    history: list[str] = Field(default_factory=list, max_length=4)
+    # Each scene currently has mutually exclusive alternatives.
+    history: list[str] = Field(default_factory=list, max_length=1)
     mode: Literal["prompt", "rag"] = "rag"
     seed: int = Field(default=123, ge=0, le=2**31 - 1)
 

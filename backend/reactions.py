@@ -12,6 +12,8 @@ from rank_bm25 import BM25Okapi
 
 
 DATA = Path(__file__).parent / "data" / "scenes.json"
+ROUTER_URL = "https://routerai.ru/api/v1"
+DEEPSEEK = "deepseek/deepseek-v4.1-flash-1214"
 SYSTEM = (
     "Ты озвучиваешь NPC русскоязычной визуальной новеллы. "
     "Ответь от лица персонажа двумя короткими фразами. "
@@ -84,6 +86,8 @@ class LanguageModel:
         self.base_url = os.getenv("NPC_MODEL_URL", "http://127.0.0.1:17745/v1").rstrip("/")
         self.model = os.getenv("NPC_MODEL", "gemma-4-e4b")
         self.api_key = os.getenv("NPC_MODEL_API_KEY")
+        if self.base_url == ROUTER_URL and (self.model != DEEPSEEK or not self.api_key):
+            raise ValueError("RouterAI requires the selected DeepSeek model and its API key")
 
     async def generate(self, messages: list[dict[str, str]], seed: int) -> dict:
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
@@ -95,36 +99,49 @@ class LanguageModel:
         if self.base_url.startswith(("http://127.0.0.1:", "http://localhost:")):
             body.update(cache_prompt=False, timings_per_token=True,
                         chat_template_kwargs={"enable_thinking": False})
+        elif self.base_url == ROUTER_URL:
+            body["reasoning"] = {"enabled": False}
         started = perf_counter()
         first_ms = None
         text = []
         usage = {}
         timings = {}
         finish = None
+        done = False
         async with self.client.stream(
             "POST", f"{self.base_url}/chat/completions", json=body, headers=headers
         ) as stream:
             stream.raise_for_status()
             async for line in stream.aiter_lines():
-                if not line.startswith("data: "):
+                if not line.startswith("data:"):
                     continue
-                if line == "data: [DONE]":
+                payload = line[5:].strip()
+                if payload == "[DONE]":
+                    done = True
                     break
-                event = json.loads(line[6:])
-                if event.get("error"):
+                event = json.loads(payload)
+                if not isinstance(event, dict) or event.get("error"):
                     raise ValueError("Model returned an error")
+                if not isinstance(event.get("choices", []), list):
+                    raise ValueError("Invalid model response")
                 usage = event.get("usage") or usage
                 timings = event.get("timings") or timings
+                if not isinstance(usage, dict) or not isinstance(timings, dict):
+                    raise ValueError("Invalid stream metrics")
                 for choice in event.get("choices", []):
+                    if not isinstance(choice, dict) or not isinstance(choice.get("delta", {}), dict):
+                        raise ValueError("Invalid model choice")
                     finish = choice.get("finish_reason") or finish
                     piece = choice.get("delta", {}).get("content")
+                    if piece is not None and not isinstance(piece, str):
+                        raise ValueError("Invalid text fragment")
                     if piece:
                         if first_ms is None:
                             first_ms = (perf_counter() - started) * 1000
                         text.append(piece)
         reaction = "".join(text).strip().strip('«»"').strip()
-        if not reaction:
-            raise ValueError("The model returned an empty reaction")
+        if not done or finish != "stop" or not reaction:
+            raise ValueError("The model returned an incomplete or empty reaction")
         return {
             "reaction": reaction,
             "model": self.model,

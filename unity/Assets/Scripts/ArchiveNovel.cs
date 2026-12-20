@@ -44,6 +44,7 @@ public sealed class ArchiveNovel : MonoBehaviour
     private sealed class Reaction
     {
         public string reaction;
+        public string model;
         public string[] source_ids;
         public float total_ms;
         public float first_token_ms;
@@ -100,7 +101,7 @@ public sealed class ArchiveNovel : MonoBehaviour
         Box(new Rect(49, 47, 3, 88), gold);
 
         GUI.Label(new Rect(70, 48, 572, 70), "Северный архив", title);
-        GUI.Label(new Rect(74, 123, 570, 58), "Ночью только Нера остаётся у читального стола.\nКлюч от северного крыла пропал.", body);
+        GUI.Label(new Rect(74, 123, 570, 58), "Нера одна за читальным столом.\nВы нашли ключ от северного крыла.", body);
 
         ListChoices();
         DrawReply();
@@ -121,7 +122,7 @@ public sealed class ArchiveNovel : MonoBehaviour
         {
             string history = eventId == "helped"
                 ? "Вы вернули ключ и сохранили тайну Неры."
-                : "Вы оставили ключ себе и рассказали посетителям.";
+                : "Вы присвоили ключ и рассказали об этом посетителям.";
             GUI.Label(new Rect(74, 314, 516, 45), history, caption);
         }
 
@@ -161,12 +162,19 @@ public sealed class ArchiveNovel : MonoBehaviour
                 quotation);
             return;
         }
-        GUI.Label(new Rect(101, 682, 1200, 103), "«" + result.reaction + "»", quotation);
+        string reply = "«" + result.reaction + "»";
+        var replyStyle = new GUIStyle(quotation);
+        while (replyStyle.fontSize > 18 && replyStyle.CalcHeight(new GUIContent(reply), 1200) > 117)
+            replyStyle.fontSize--;
+        GUI.Label(new Rect(101, 682, 1200, 117), reply, replyStyle);
         string sources = result.source_ids != null && result.source_ids.Length > 0
             ? "Найдено записей: " + result.source_ids.Length
-            : "Запрос без поиска по базе";
+            : useRag ? "Записей не найдено" : "Запрос без поиска по базе";
+        string model = result.model == "gemma-4-e4b" ? "Gemma 4 E4B"
+            : result.model == "gemma-4-e2b" ? "Gemma 4 E2B"
+            : result.model == "deepseek/deepseek-v4.1-flash-1214" ? "DeepSeek V4.1 Flash 1214" : result.model;
         GUI.Label(new Rect(101, 805, 1170, 28),
-            sources + "   ·   Ответ за " + (result.total_ms / 1000).ToString("0.00") + " с", caption);
+            model + "   ·   " + sources + "   ·   Ответ за " + (result.total_ms / 1000).ToString("0.00") + " с", caption);
     }
 
     private void Choose(string id)
@@ -218,7 +226,9 @@ public sealed class ArchiveNovel : MonoBehaviour
             }
             else
             {
-                error = "Сервис ответов недоступен. Проверьте, запущены ли FastAPI и llama.cpp.";
+                error = request.responseCode == 502 ? "Не удалось получить полную реплику. Повторите запрос."
+                    : request.responseCode == 504 ? "Модель не ответила вовремя. Попробуйте ещё раз."
+                    : "Сервис ответов недоступен. Проверьте, запущены ли сервер и модель.";
                 Debug.LogWarning("Reaction request failed: " + request.responseCode + " " + request.error);
             }
         }

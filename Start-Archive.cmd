@@ -9,27 +9,39 @@ if not exist "%GAME%" (
     exit /b 1
 )
 
-set "ARCHIVE_PYTHON=%~dp0.venv\Scripts\python.exe"
-if exist "%ARCHIVE_PYTHON%" goto play
-
-set "ARCHIVE_DEPS=%TEMP%\kursach2-project-tools\py"
-if exist "%ARCHIVE_DEPS%\fastapi\__init__.py" (
-    set "ARCHIVE_PYTHON=python"
-    set "PYTHONPATH=%ARCHIVE_DEPS%"
-    goto play
-)
-
 set "HTTP_PROXY="
 set "HTTPS_PROXY="
 set "ALL_PROXY="
 set "NO_PROXY=*"
+set "PYTHONPATH="
+if /i not "%~1"=="--cloud" set "ROUTERAI_API_KEY="
+set "NPC_MODEL_API_KEY="
+set "LANGSMITH_TRACING=false"
+set "LANGCHAIN_TRACING_V2=false"
+set "ARCHIVE_PYTHON=%LOCALAPPDATA%\NorthernArchive\venv\Scripts\python.exe"
+if exist "%~dp0.venv\Scripts\python.exe" set "ARCHIVE_PYTHON=%~dp0.venv\Scripts\python.exe"
+if not exist "%ARCHIVE_PYTHON%" goto setup
+"%ARCHIVE_PYTHON%" -c "import fastapi,uvicorn,langchain_core,rank_bm25,httpx" >nul 2>&1
+if not errorlevel 1 goto play
+
+:setup
+set "ARCHIVE_PYTHON=%~dp0.venv\Scripts\python.exe"
+if exist "%ARCHIVE_PYTHON%" goto install
 python -m venv .venv
 if errorlevel 1 goto failed
+:install
 "%ARCHIVE_PYTHON%" -m pip install -r requirements.txt
 if errorlevel 1 goto failed
 
 :play
+if /i "%~1"=="--cloud" goto cloud
 "%ARCHIVE_PYTHON%" tools\run_local.py --game "%GAME%" %*
+if errorlevel 1 goto failed
+exit /b 0
+
+:cloud
+echo DeepSeek via RouterAI. Each request is billed to your account.
+"%ARCHIVE_PYTHON%" tools\run_cloud.py --game "%GAME%"
 if errorlevel 1 goto failed
 exit /b 0
 
